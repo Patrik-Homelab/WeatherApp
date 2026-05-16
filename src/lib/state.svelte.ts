@@ -21,12 +21,12 @@ export const closeDialog = () => {
 };
 
 type AppState = {
-	currentLocation: Position | null;
+	currentLocation: Position | null | undefined;
 	townName: string;
 };
 
 export const appState = $state<AppState>({
-	currentLocation: null,
+	currentLocation: undefined,
 	townName: ''
 });
 

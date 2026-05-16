@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Player from '$/lib/components/player.svelte';
 	import * as Alert from '$/lib/components/ui/alert';
 	import { Spinner } from '$/lib/components/ui/spinner';
 	import { appState, getCurrentLocation } from '$/lib/state.svelte';
@@ -46,4 +47,6 @@
 	</div>
 {:else}
 	{JSON.stringify(appState.currentLocation)}
+
+	<Player />
 {/if}

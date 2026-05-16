@@ -1,3 +1,7 @@
+use base64::{engine::general_purpose::STANDARD, Engine as _};
+use chrono::{Duration, Timelike, Utc};
+use tauri_plugin_log::log::{error, info};
+
 #[tauri::command]
 async fn get_town(
     app_handle: tauri::AppHandle,
@@ -30,6 +34,56 @@ async fn get_town(
     Ok(json)
 }
 
+#[tauri::command]
+async fn fetch_radar_sequence() -> Result<Vec<(String, String /* URL, DateTime in UTC */)>, String>
+{
+    let client = tauri_plugin_http::reqwest::Client::new();
+    let mut frames = Vec::new();
+
+    let now = Utc::now();
+    let minute = now.minute() - (now.minute() % 10);
+    let mut current_frame_time = now.with_minute(minute).unwrap().with_second(0).unwrap();
+
+    // Fetch the last 6 frames (1 hour)
+    for _ in 0..6 {
+        // CHMÚ format: pacz2gmaps3.z_max3d.YYYYMMDD.HHMM.0.png
+        let timestamp = current_frame_time.format("%Y%m%d.%H%M").to_string();
+        let url = format!(
+            "https://intranet.chmi.cz/files/portal/docs/meteo/rad/inca-cz/data/czrad-z_max3d/pacz2gmaps3.z_max3d.{}.0.png",
+            timestamp
+        );
+
+        info!("Fetching radar frame: {}", url);
+
+        let res = client
+            .get(&url)
+            .header("User-Agent", "WeatherApp/1.0")
+            .send()
+            .await;
+
+        if let Ok(response) = res {
+            if response.status().is_success() {
+                if let Ok(bytes) = response.bytes().await {
+                    let b64 = STANDARD.encode(bytes);
+                    // Push to the front so the oldest frame is first in the animation array
+                    frames.insert(0, (format!("data:image/png;base64,{}", b64), timestamp));
+                }
+            } else {
+                error!(
+                    "Frame {} not available yet (Status: {})",
+                    timestamp,
+                    response.status()
+                );
+            }
+        }
+
+        // Step back 10 minutes for the next loop iteration
+        current_frame_time -= Duration::minutes(10);
+    }
+
+    Ok(frames)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -41,7 +95,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_geolocation::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_town])
+        .invoke_handler(tauri::generate_handler![get_town, fetch_radar_sequence])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
