@@ -1,4 +1,7 @@
 <script lang="ts">
+	import * as Alert from '$/lib/components/ui/alert';
+	import { Spinner } from '$/lib/components/ui/spinner';
+	import { CircleAlertIcon } from '@lucide/svelte';
 	import {
 		checkPermissions,
 		getCurrentPosition,
@@ -33,7 +36,25 @@
 </script>
 
 {#if currentLocation === undefined}
-	<div class="flex h-full w-full items-center justify-center">
-		<div class="h-16 w-16 animate-spin rounded-full border-t-2 border-b-2 border-white"></div>
+	<div class="flex flex-1 items-center justify-center">
+		<div class="flex items-center gap-2">
+			<Spinner /> Zjišťuji aktuální polohu...
+		</div>
 	</div>
-{:else if currentLocation === null}{/if}
+{:else if currentLocation === null}
+	<div class="flex flex-1 items-center justify-center">
+		<Alert.Root variant="destructive">
+			<CircleAlertIcon />
+			<Alert.Title>Nepovedlo se získat polohu</Alert.Title>
+			<Alert.Description>
+				<p>Zkontrolujte, zda jste v nastavení povolili přístup k poloze.</p>
+				<p>
+					Pokud jste povolili přístup k poloze, zkontrolujte, zda máte zapnuté zjišťování polohy v
+					systému.
+				</p>
+			</Alert.Description>
+		</Alert.Root>
+	</div>
+{:else}
+	{JSON.stringify(currentLocation)}
+{/if}
