@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Player from '$/lib/components/player.svelte';
+	import SatellitePlayer from '$/lib/components/satellite-player.svelte';
 	import * as Alert from '$/lib/components/ui/alert';
 	import { Spinner } from '$/lib/components/ui/spinner';
 	import { appState, getCurrentLocation } from '$/lib/state.svelte';
@@ -47,4 +48,15 @@
 	</div>
 {:else}
 	<Player />
+	<SatellitePlayer
+		title="Satelitní snímky Evropy"
+		description="Rozložení oblačnosti změřené družicí Meteosat v infračerveném spektru"
+		product="ir108"
+	/>
+
+	<SatellitePlayer
+		title="Satelitní VIS/IR snímky ČR"
+		description="Kompozitní HRV a IR10.8 snímky identifikující nízkou oblačnost a mlhu (pouze během dne)."
+		product="vis-ir"
+	/>
 {/if}

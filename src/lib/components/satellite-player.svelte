@@ -1,0 +1,162 @@
+<script lang="ts">
+	import { invoke } from '@tauri-apps/api/core';
+	import panzoom from 'panzoom';
+	import { onDestroy, onMount } from 'svelte';
+	import { appState } from '../state.svelte';
+	import { formatDate } from '../utils';
+
+	interface Props {
+		title: string;
+		description: string;
+		product: string; // 'ir108' or 'vis-ir'
+	}
+
+	const { title, description, product }: Props = $props();
+
+	let frames = $state<[string, string][]>([]);
+	let currentIndex = $state(0);
+	let interval: ReturnType<typeof setInterval>;
+	let isFullscreen = $state(false);
+
+	let markerCoords = $derived.by(() => {
+		if (!appState.currentLocation?.coords.longitude || !appState.currentLocation?.coords.latitude)
+			return null;
+
+		const lat = appState.currentLocation.coords.latitude;
+		const lon = appState.currentLocation.coords.longitude;
+
+		// EXACT 1:1 Translation of JSMSGView Gnomonic Math
+		const rad2deg = 180.0 / Math.PI;
+		const RZEME = 6378.144;
+		const geogr_lat0 = 50.008 / rad2deg;
+		const geogr_lon0 = 14.447 / rad2deg;
+		const geogr_x0 = 301.5;
+		const geogr_y0 = 217.5;
+		const img_cols = 1160.0;
+		const img_rows = 800.0;
+
+		let lam2 = -1.0 * (lon / rad2deg);
+		let fi2 = lat / rad2deg;
+		let lam1 = -1.0 * geogr_lon0;
+		let fi1 = geogr_lat0;
+
+		let s = Math.sin(fi2) * Math.sin(fi1) + Math.cos(fi2) * Math.cos(fi1) * Math.cos(lam2 - lam1);
+		let del = Math.acos(s);
+		let s_next = Math.sin(fi2) - Math.sin(fi1) * s;
+		let r = Math.cos(fi1) * Math.sin(del);
+
+		if (r !== 0) {
+			s_next = s_next / r;
+		} else {
+			s_next = 0;
+		}
+
+		let az = Math.acos(s_next);
+		let dlam = lam2 - lam1;
+
+		// Fixes the East/West Azimuth flip
+		if (lam2 > lam1 && dlam < Math.PI) {
+			az = 2.0 * Math.PI - az;
+		}
+
+		let psi = del;
+		let alfa = az;
+		let x = 0;
+		let y = 0;
+
+		if (psi < Math.PI / 2.0) {
+			let ro = Math.tan(psi);
+			x = ro * Math.sin(alfa);
+			y = ro * Math.cos(alfa);
+		}
+
+		x = geogr_x0 + x * RZEME;
+		y = geogr_y0 - y * RZEME;
+
+		x = x + 228.0;
+		y = y + 190.0;
+
+		return {
+			pctX: (x / img_cols) * 100,
+			pctY: (y / img_rows) * 100
+		};
+	});
+
+	function pinchZoom(node: HTMLElement) {
+		const instance = panzoom(node, {
+			bounds: true,
+			boundsPadding: 1,
+			minZoom: 1,
+			maxZoom: 10,
+			zoomDoubleClickSpeed: 1
+		});
+		return {
+			destroy() {
+				instance.dispose();
+			}
+		};
+	}
+
+	onMount(async () => {
+		try {
+			// Pass 'ir108' or 'vis-ir' to Rust
+			frames = await invoke<[string, string][]>('fetch_satellite_sequence', { product });
+			if (frames.length > 0) {
+				interval = setInterval(() => {
+					currentIndex = (currentIndex + 1) % frames.length;
+				}, 1000);
+			}
+		} catch (error) {
+			console.error('Failed to load sat sequence:', error);
+		}
+	});
+
+	onDestroy(() => {
+		if (interval) clearInterval(interval);
+	});
+</script>
+
+<div class="mb-8 flex flex-col">
+	<h2 class="mb-1 text-xl font-semibold text-white">{title}</h2>
+	<p class="mb-2 text-sm leading-tight text-gray-300">{description}</p>
+
+	<p class="mb-2 text-base text-sky-400">
+		{frames.length > 0 ? `${formatDate(Number(frames[currentIndex][1]))}` : 'Načítání...'}
+	</p>
+
+	<div
+		class="relative aspect-1160/800 w-full overflow-hidden bg-neutral-900 {isFullscreen
+			? ''
+			: 'rounded-sm border border-neutral-800'}"
+	>
+		<div use:pinchZoom class="relative h-full w-full origin-top-left touch-none">
+			<img
+				src="https://intranet.chmi.cz/files/portal/docs/meteo/sat/und/msgcz-1160x800.und.010.hranice.png"
+				class="pointer-events-none absolute inset-0 z-20 h-full w-full object-cover opacity-90"
+				alt=""
+			/>
+
+			{#if frames.length > 0}
+				<img
+					src={frames[currentIndex][0]}
+					class="pointer-events-none absolute inset-0 z-10 h-full w-full object-cover"
+					alt=""
+				/>
+			{/if}
+
+			{#if markerCoords}
+				<div class="pointer-events-none absolute inset-0 z-30">
+					<div
+						class="absolute right-4 left-4 h-px bg-red-500 shadow-md"
+						style="top: {markerCoords.pctY}%;"
+					></div>
+					<div
+						class="absolute top-4 bottom-4 w-px bg-red-500 shadow-md"
+						style="left: {markerCoords.pctX}%;"
+					></div>
+				</div>
+			{/if}
+		</div>
+	</div>
+	<p class="mt-1 text-xs font-medium text-gray-400">© Český hydrometeorologický ústav</p>
+</div>

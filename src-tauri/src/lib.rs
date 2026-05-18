@@ -1,5 +1,3 @@
-use std::thread::current;
-
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use chrono::{Duration, Timelike, Utc};
 use tauri_plugin_log::log::{error, info};
@@ -37,8 +35,9 @@ async fn get_town(
 }
 
 #[tauri::command]
-async fn fetch_radar_sequence() -> Result<Vec<(String, String /* URL, DateTime in UTC */)>, String>
-{
+async fn fetch_radar_sequence(
+    frame_count: usize,
+) -> Result<Vec<(String, String /* URL, DateTime in UTC */)>, String> {
     let client = tauri_plugin_http::reqwest::Client::new();
     let mut frames = Vec::new();
 
@@ -46,9 +45,7 @@ async fn fetch_radar_sequence() -> Result<Vec<(String, String /* URL, DateTime i
     let minute = now.minute() - (now.minute() % 10);
     let mut current_frame_time = now.with_minute(minute).unwrap().with_second(0).unwrap();
 
-    // Fetch the last 6 frames (1 hour)
-    for _ in 0..6 {
-        // CHMÚ format: pacz2gmaps3.z_max3d.YYYYMMDD.HHMM.0.png
+    for _ in 0..frame_count {
         let timestamp = current_frame_time.format("%Y%m%d.%H%M").to_string();
         let url = format!(
             "https://intranet.chmi.cz/files/portal/docs/meteo/rad/inca-cz/data/czrad-z_max3d/pacz2gmaps3.z_max3d.{}.0.png",
@@ -85,10 +82,60 @@ async fn fetch_radar_sequence() -> Result<Vec<(String, String /* URL, DateTime i
             }
         }
 
-        // Step back 10 minutes for the next loop iteration
         current_frame_time -= Duration::minutes(10);
     }
 
+    Ok(frames)
+}
+
+#[tauri::command]
+async fn fetch_satellite_sequence(
+    product: String,
+    frame_count: usize,
+) -> Result<Vec<(String, String /* URL, DateTime in UTC */)>, String> {
+    let client = tauri_plugin_http::reqwest::Client::new();
+    let mut frames = Vec::new();
+
+    let now = Utc::now();
+    let minute = now.minute() - (now.minute() % 15);
+    let mut current_frame_time = now.with_minute(minute).unwrap().with_second(0).unwrap();
+
+    for _ in 0..frame_count {
+        let timestamp_date = current_frame_time.format("%Y%m%d").to_string();
+        let timestamp_time = current_frame_time.format("%H%M").to_string();
+
+        let url = format!(
+            "https://intranet.chmi.cz/files/portal/docs/meteo/sat/msg_hrit/img-msgcz-1160x800-{}/msgcz-1160x800.{}.{}.{}.0.jpg",
+            product, product, timestamp_date, timestamp_time
+        );
+
+        info!("Fetching sat frame: {}", url);
+
+        let res = client
+            .get(&url)
+            .header("User-Agent", "WeatherApp/1.0")
+            .send()
+            .await;
+
+        if let Ok(response) = res {
+            if response.status().is_success() {
+                if let Ok(bytes) = response.bytes().await {
+                    let b64 = STANDARD.encode(bytes);
+                    // Use jpeg because these are .jpg files
+                    frames.insert(
+                        0,
+                        (
+                            format!("data:image/jpeg;base64,{}", b64),
+                            current_frame_time.timestamp_millis().to_string(),
+                        ),
+                    );
+                }
+            } else {
+                error!("Sat frame {} not available yet", timestamp_time);
+            }
+        }
+        current_frame_time -= Duration::minutes(15);
+    }
     Ok(frames)
 }
 
@@ -103,7 +150,11 @@ pub fn run() {
         )
         .plugin(tauri_plugin_geolocation::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_town, fetch_radar_sequence])
+        .invoke_handler(tauri::generate_handler![
+            get_town,
+            fetch_radar_sequence,
+            fetch_satellite_sequence
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
