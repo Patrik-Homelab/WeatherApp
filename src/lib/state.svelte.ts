@@ -1,7 +1,7 @@
 import type { NominatimResponse } from '$/lib/types';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentPosition, type Position } from '@tauri-apps/plugin-geolocation';
-import { load } from '@tauri-apps/plugin-store';
+import { load, Store } from '@tauri-apps/plugin-store';
 import { hoursToFrames } from './utils';
 
 export const dialog = $state({
@@ -56,15 +56,19 @@ export const getCurrentLocation = async () => {
 	}
 };
 
-export const settingsStore = await load('settings.json');
+export let settingsStore: Store | null = null;
 
-type RadarSetting = {
+export type RadarSetting = {
 	frames: number;
 	playbackSpeed: number;
 	waitAfterLastFrame: number;
 };
 
 export const getSetting = async (key: 'radar' | 'ir' | 'visIr') => {
+	if (!settingsStore) {
+		settingsStore = await load('settings.json');
+	}
+
 	return (
 		(await settingsStore.get<RadarSetting>(key)) || {
 			frames: hoursToFrames(1, key),
@@ -72,4 +76,13 @@ export const getSetting = async (key: 'radar' | 'ir' | 'visIr') => {
 			waitAfterLastFrame: 3000
 		}
 	);
+};
+
+export const setSettings = async (key: 'radar' | 'ir' | 'visIr', value?: RadarSetting) => {
+	if (!settingsStore) {
+		settingsStore = await load('settings.json');
+	}
+
+	await settingsStore.set(key, value);
+	await settingsStore.save();
 };

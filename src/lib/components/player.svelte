@@ -2,7 +2,7 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import panzoom from 'panzoom';
 	import { onDestroy, onMount } from 'svelte';
-	import { appState, getSetting } from '../state.svelte';
+	import { appState, getSetting, type RadarSetting } from '../state.svelte';
 	import { formatDate } from '../utils';
 
 	let frames = $state<[string, string][]>([]);
@@ -59,9 +59,10 @@
 		};
 	}
 
-	const settings = await getSetting('radar');
+	let settings = $state<RadarSetting>();
 
 	const forwardFrame = () => {
+		if (!settings) return;
 		currentIndex = (currentIndex + 1) % frames.length;
 
 		//if last frame reached, wait for the specified playback speed before looping back to the start
@@ -73,6 +74,7 @@
 
 	onMount(async () => {
 		try {
+			settings = await getSetting('radar');
 			frames = await invoke<[string, string][]>('fetch_radar_sequence', {
 				frameCount: settings.frames
 			});

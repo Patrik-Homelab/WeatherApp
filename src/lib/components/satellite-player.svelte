@@ -2,7 +2,7 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import panzoom from 'panzoom';
 	import { onDestroy, onMount } from 'svelte';
-	import { appState, getSetting } from '../state.svelte';
+	import { appState, getSetting, type RadarSetting } from '../state.svelte';
 	import { formatDate } from '../utils';
 
 	interface Props {
@@ -17,6 +17,7 @@
 	let currentIndex = $state(0);
 	let interval: ReturnType<typeof setTimeout>;
 	let isFullscreen = $state(false);
+	let settings = $state<RadarSetting>();
 
 	let markerCoords = $derived.by(() => {
 		if (!appState.currentLocation?.coords.longitude || !appState.currentLocation?.coords.latitude)
@@ -97,9 +98,8 @@
 		};
 	}
 
-	const settings = $derived(await getSetting(product === 'ir108' ? 'ir' : 'visIr'));
-
 	const forwardFrame = () => {
+		if (!settings) return;
 		currentIndex = (currentIndex + 1) % frames.length;
 
 		interval = setTimeout(
@@ -110,6 +110,7 @@
 
 	onMount(async () => {
 		try {
+			settings = await getSetting(product === 'ir108' ? 'ir' : 'visIr');
 			// Pass 'ir108' or 'vis-ir' to Rust
 			frames = await invoke<[string, string][]>('fetch_satellite_sequence', {
 				product,
