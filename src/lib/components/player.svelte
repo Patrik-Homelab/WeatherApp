@@ -2,6 +2,7 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import { onDestroy, onMount } from 'svelte';
 	import { appState } from '../state.svelte';
+	import { formatDate } from '../utils';
 
 	let frames = $state<[string, string][]>([]);
 	let currentIndex = $state(0);
@@ -9,12 +10,13 @@
 
 	const rad2deg = 180.0 / Math.PI;
 	const RZEME = 6378.137;
-	const geogr_x0 = 1265.0;
-	const geogr_y0 = 6812.0;
+	const geogr_x0 = 1255.0;
+	const geogr_y0 = 6702.0;
 	const geogr_scale = 1.5557;
 
 	const img_cols = 680.0;
 	const img_rows = 460.0;
+	const img_sideviews_size = 82.0;
 
 	let markerCoords = $derived.by(() => {
 		if (!appState.currentLocation?.coords.longitude || !appState.currentLocation?.coords.latitude)
@@ -29,6 +31,8 @@
 		x = (x - geogr_x0) / geogr_scale;
 		y = (geogr_y0 - y) / geogr_scale;
 
+		y = y + img_sideviews_size;
+
 		const pctX = (x / img_cols) * 100;
 		const pctY = (y / img_rows) * 100;
 
@@ -37,16 +41,12 @@
 
 	onMount(async () => {
 		try {
-			// Fetch the sequence from our new Rust command
 			frames = await invoke<[string, string][]>('fetch_radar_sequence');
 
-			console.log(frames);
-
 			if (frames.length > 0) {
-				// Play animation at 500ms per frame
 				interval = setInterval(() => {
 					currentIndex = (currentIndex + 1) % frames.length;
-				}, 500);
+				}, 1000);
 			}
 		} catch (error) {
 			console.error('Failed to load radar sequence:', error);
@@ -64,8 +64,8 @@
 		Rozložení srážkové oblačnosti změřené radary CHMÚ
 	</p>
 
-	<p class="mb-2 text-xs text-sky-400">
-		Snímek: {frames.length > 0 ? `${currentIndex + 1} / ${frames.length}` : 'Načítání...'}
+	<p class="mb-2 text-base text-sky-400">
+		{frames.length > 0 ? `${formatDate(Number(frames[currentIndex][1]))}` : 'Načítání...'}
 	</p>
 
 	<div
@@ -73,35 +73,38 @@
 	>
 		<img
 			src="https://intranet.chmi.cz/files/portal/docs/meteo/rad/inca-cz/und/pacz2gmaps6.oro_col_40med.jpg"
-			class="absolute inset-0 z-0 h-full w-full object-contain opacity-80"
+			class="absolute inset-0 z-0 h-full w-full object-cover opacity-80"
 			alt="Topography"
 		/>
 		<img
 			src="https://intranet.chmi.cz/files/portal/docs/meteo/rad/inca-cz/und/pacz2gmaps6.borders5.und.png"
-			class="absolute inset-0 z-20 h-full w-full object-contain opacity-90"
+			class="absolute inset-0 z-20 h-full w-full object-cover opacity-90"
 			alt="Borders Overlay"
+		/>
+		<img
+			src="https://intranet.chmi.cz/files/portal/docs/meteo/rad/inca-cz/und/pacz2gmaps6.und2.png"
+			class="absolute inset-0 z-20 h-full w-full object-cover opacity-90"
+			alt="Town names overlay"
 		/>
 
 		{#if frames.length > 0}
 			<img
 				src={frames[currentIndex][0]}
-				class="absolute inset-0 z-10 h-full w-full object-contain opacity-80"
+				class="absolute inset-0 z-10 h-full w-full object-cover opacity-80"
 				alt="Radar Frame"
 			/>
 		{/if}
 
 		{#if markerCoords}
-			<div
-				class="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2"
-				style="left: {markerCoords.x}%; top: {markerCoords.y}%;"
-			>
-				<div class="relative flex h-6 w-6 items-center justify-center">
-					<div class="absolute h-[2px] w-6 rounded-full bg-red-500 shadow-md"></div>
-					<div class="absolute h-6 w-[2px] rounded-full bg-red-500 shadow-md"></div>
-					<div
-						class="absolute h-2 w-2 animate-ping rounded-full border-2 border-white bg-transparent"
-					></div>
-				</div>
+			<div class="pointer-events-none absolute inset-0 z-30">
+				<div
+					class="absolute right-4 left-4 h-px bg-red-500 shadow-md"
+					style="top: {markerCoords.y}%;"
+				></div>
+				<div
+					class="absolute top-4 bottom-4 w-px bg-red-500 shadow-md"
+					style="left: {markerCoords.x}%;"
+				></div>
 			</div>
 		{/if}
 	</div>

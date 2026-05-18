@@ -46,7 +46,5 @@
 		</Alert.Root>
 	</div>
 {:else}
-	{JSON.stringify(appState.currentLocation)}
-
 	<Player />
 {/if}

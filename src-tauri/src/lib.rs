@@ -1,3 +1,5 @@
+use std::thread::current;
+
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use chrono::{Duration, Timelike, Utc};
 use tauri_plugin_log::log::{error, info};
@@ -66,7 +68,13 @@ async fn fetch_radar_sequence() -> Result<Vec<(String, String /* URL, DateTime i
                 if let Ok(bytes) = response.bytes().await {
                     let b64 = STANDARD.encode(bytes);
                     // Push to the front so the oldest frame is first in the animation array
-                    frames.insert(0, (format!("data:image/png;base64,{}", b64), timestamp));
+                    frames.insert(
+                        0,
+                        (
+                            format!("data:image/png;base64,{}", b64),
+                            current_frame_time.timestamp_millis().to_string(),
+                        ),
+                    );
                 }
             } else {
                 error!(
