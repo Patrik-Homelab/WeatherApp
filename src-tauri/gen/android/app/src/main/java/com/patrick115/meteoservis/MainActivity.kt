@@ -1,4 +1,4 @@
-package com.patrick115.weather_app
+package com.patrick115.meteoservis
 
 import android.os.Bundle
 import androidx.activity.enableEdgeToEdge

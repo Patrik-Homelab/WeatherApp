@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">weather-app</string>
-    <string name="main_activity_title">weather-app</string>
+    <string name="app_name">MeteoServis</string>
+    <string name="main_activity_title">MeteoServis</string>
 </resources>

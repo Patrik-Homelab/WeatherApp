@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "weather-app",
+  "productName": "MeteoServis",
   "version": "0.1.0",
-  "identifier": "com.patrick115.weather-app",
+  "identifier": "com.patrick115.meteoservis",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "weather-app",
+        "title": "MeteoServis",
         "width": 800,
         "height": 600
       }
