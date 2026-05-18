@@ -12,7 +12,7 @@ export type WithoutChildren<T> = T extends { children?: any } ? Omit<T, 'childre
 export type WithoutChildrenOrChild<T> = WithoutChildren<WithoutChild<T>>;
 export type WithElementRef<T, U extends HTMLElement = HTMLElement> = T & { ref?: U | null };
 
-export const formatDate = (date: Date | number | string) => {
+export const formatDate = (date: Date | number | string, seconds?: boolean) => {
 	const d = new Date(date);
 
 	return d.toLocaleString('cs-CZ', {
@@ -20,6 +20,12 @@ export const formatDate = (date: Date | number | string) => {
 		month: '2-digit',
 		year: '2-digit',
 		hour: '2-digit',
-		minute: '2-digit'
+		minute: '2-digit',
+		...(seconds ? { second: '2-digit' } : {})
 	});
+};
+
+export const hoursToFrames = (hours: number, type: 'radar' | 'ir' | 'visIr') => {
+	const framesPerHour = type === 'radar' ? 10 : 6; // Radar má snímky každých 10 minut, IR a VisIR každých 15 minut
+	return Math.round(hours * framesPerHour);
 };

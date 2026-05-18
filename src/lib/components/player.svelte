@@ -2,12 +2,12 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import panzoom from 'panzoom';
 	import { onDestroy, onMount } from 'svelte';
-	import { appState } from '../state.svelte';
+	import { appState, getSetting } from '../state.svelte';
 	import { formatDate } from '../utils';
 
 	let frames = $state<[string, string][]>([]);
 	let currentIndex = $state(0);
-	let interval: ReturnType<typeof setInterval>;
+	let interval: ReturnType<typeof setTimeout>;
 
 	// Fullscreen state
 	let isFullscreen = $state(false);
@@ -59,14 +59,26 @@
 		};
 	}
 
+	const settings = await getSetting('radar');
+
+	const forwardFrame = () => {
+		currentIndex = (currentIndex + 1) % frames.length;
+
+		//if last frame reached, wait for the specified playback speed before looping back to the start
+		interval = setTimeout(
+			forwardFrame,
+			currentIndex === frames.length - 1 ? settings.waitAfterLastFrame : settings.playbackSpeed
+		);
+	};
+
 	onMount(async () => {
 		try {
-			frames = await invoke<[string, string][]>('fetch_radar_sequence');
+			frames = await invoke<[string, string][]>('fetch_radar_sequence', {
+				frameCount: settings.frames
+			});
 
 			if (frames.length > 0) {
-				interval = setInterval(() => {
-					currentIndex = (currentIndex + 1) % frames.length;
-				}, 1000);
+				interval = setTimeout(forwardFrame, settings.playbackSpeed);
 			}
 		} catch (error) {
 			console.error('Failed to load radar sequence:', error);
@@ -74,7 +86,7 @@
 	});
 
 	onDestroy(() => {
-		if (interval) clearInterval(interval);
+		if (interval) clearTimeout(interval);
 	});
 </script>
 

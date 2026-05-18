@@ -40,8 +40,14 @@
 		</DropdownMenu.Trigger>
 		<DropdownMenu.Content class="w-56" align="start">
 			<DropdownMenu.Group>
-				<DropdownMenu.Item><RefreshCwIcon /> Obnovit</DropdownMenu.Item>
-				<DropdownMenu.Item><SettingsIcon /> Nastavení</DropdownMenu.Item>
+				<DropdownMenu.Item
+					onclick={() => {
+						appState.lastUpdate = Date.now();
+					}}><RefreshCwIcon /> Obnovit</DropdownMenu.Item
+				>
+				<DropdownMenu.Item onclick={() => (appState.settingsOpened = true)}
+					><SettingsIcon /> Nastavení</DropdownMenu.Item
+				>
 			</DropdownMenu.Group>
 		</DropdownMenu.Content>
 	</DropdownMenu.Root>

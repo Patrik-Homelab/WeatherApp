@@ -2,7 +2,7 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import panzoom from 'panzoom';
 	import { onDestroy, onMount } from 'svelte';
-	import { appState } from '../state.svelte';
+	import { appState, getSetting } from '../state.svelte';
 	import { formatDate } from '../utils';
 
 	interface Props {
@@ -15,7 +15,7 @@
 
 	let frames = $state<[string, string][]>([]);
 	let currentIndex = $state(0);
-	let interval: ReturnType<typeof setInterval>;
+	let interval: ReturnType<typeof setTimeout>;
 	let isFullscreen = $state(false);
 
 	let markerCoords = $derived.by(() => {
@@ -97,14 +97,26 @@
 		};
 	}
 
+	const settings = $derived(await getSetting(product === 'ir108' ? 'ir' : 'visIr'));
+
+	const forwardFrame = () => {
+		currentIndex = (currentIndex + 1) % frames.length;
+
+		interval = setTimeout(
+			forwardFrame,
+			currentIndex === frames.length - 1 ? settings.waitAfterLastFrame : settings.playbackSpeed
+		);
+	};
+
 	onMount(async () => {
 		try {
 			// Pass 'ir108' or 'vis-ir' to Rust
-			frames = await invoke<[string, string][]>('fetch_satellite_sequence', { product });
+			frames = await invoke<[string, string][]>('fetch_satellite_sequence', {
+				product,
+				frameCount: settings.frames
+			});
 			if (frames.length > 0) {
-				interval = setInterval(() => {
-					currentIndex = (currentIndex + 1) % frames.length;
-				}, 1000);
+				interval = setTimeout(forwardFrame, settings.playbackSpeed);
 			}
 		} catch (error) {
 			console.error('Failed to load sat sequence:', error);
@@ -112,7 +124,7 @@
 	});
 
 	onDestroy(() => {
-		if (interval) clearInterval(interval);
+		if (interval) clearTimeout(interval);
 	});
 </script>
 

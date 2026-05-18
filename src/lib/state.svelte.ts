@@ -1,6 +1,8 @@
 import type { NominatimResponse } from '$/lib/types';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentPosition, type Position } from '@tauri-apps/plugin-geolocation';
+import { load } from '@tauri-apps/plugin-store';
+import { hoursToFrames } from './utils';
 
 export const dialog = $state({
 	opened: false,
@@ -23,11 +25,15 @@ export const closeDialog = () => {
 type AppState = {
 	currentLocation: Position | null | undefined;
 	townName: string;
+	settingsOpened: boolean;
+	lastUpdate: number;
 };
 
 export const appState = $state<AppState>({
 	currentLocation: undefined,
-	townName: ''
+	townName: '',
+	settingsOpened: false,
+	lastUpdate: Date.now()
 });
 
 export const getCurrentLocation = async () => {
@@ -48,4 +54,22 @@ export const getCurrentLocation = async () => {
 		console.error(err);
 		return 'Neznámé místo';
 	}
+};
+
+export const settingsStore = await load('settings.json');
+
+type RadarSetting = {
+	frames: number;
+	playbackSpeed: number;
+	waitAfterLastFrame: number;
+};
+
+export const getSetting = async (key: 'radar' | 'ir' | 'visIr') => {
+	return (
+		(await settingsStore.get<RadarSetting>(key)) || {
+			frames: hoursToFrames(1, key),
+			playbackSpeed: 1000,
+			waitAfterLastFrame: 3000
+		}
+	);
 };

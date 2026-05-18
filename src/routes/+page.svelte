@@ -4,6 +4,7 @@
 	import * as Alert from '$/lib/components/ui/alert';
 	import { Spinner } from '$/lib/components/ui/spinner';
 	import { appState, getCurrentLocation } from '$/lib/state.svelte';
+	import { formatDate } from '$/lib/utils';
 	import { CircleAlertIcon } from '@lucide/svelte';
 	import { checkPermissions, requestPermissions } from '@tauri-apps/plugin-geolocation';
 	import { onMount } from 'svelte';
@@ -19,6 +20,8 @@
 		}
 
 		appState.townName = await getCurrentLocation();
+
+		appState.lastUpdate = Date.now();
 	};
 
 	onMount(() => {
@@ -47,16 +50,19 @@
 		</Alert.Root>
 	</div>
 {:else}
-	<Player />
-	<SatellitePlayer
-		title="Satelitní snímky Evropy"
-		description="Rozložení oblačnosti změřené družicí Meteosat v infračerveném spektru"
-		product="ir108"
-	/>
+	<h3 class="mb-4 font-bold">Naposledy aktualizováno: {formatDate(appState.lastUpdate, true)}</h3>
+	{#key appState.lastUpdate}
+		<Player />
+		<SatellitePlayer
+			title="Satelitní snímky Evropy"
+			description="Rozložení oblačnosti změřené družicí Meteosat v infračerveném spektru"
+			product="ir108"
+		/>
 
-	<SatellitePlayer
-		title="Satelitní VIS/IR snímky ČR"
-		description="Kompozitní HRV a IR10.8 snímky identifikující nízkou oblačnost a mlhu (pouze během dne)."
-		product="vis-ir"
-	/>
+		<SatellitePlayer
+			title="Satelitní VIS/IR snímky ČR"
+			description="Kompozitní HRV a IR10.8 snímky identifikující nízkou oblačnost a mlhu (pouze během dne)."
+			product="vis-ir"
+		/>
+	{/key}
 {/if}

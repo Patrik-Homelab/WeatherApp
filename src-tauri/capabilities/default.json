@@ -12,6 +12,7 @@
     "geolocation:allow-request-permissions",
     "geolocation:allow-get-current-position",
     "log:default",
-    "http:default"
+    "http:default",
+    "store:default"
   ]
 }
