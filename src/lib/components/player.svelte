@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { invoke } from '@tauri-apps/api/core';
+	import panzoom from 'panzoom';
 	import { onDestroy, onMount } from 'svelte';
 	import { appState } from '../state.svelte';
 	import { formatDate } from '../utils';
@@ -7,6 +8,9 @@
 	let frames = $state<[string, string][]>([]);
 	let currentIndex = $state(0);
 	let interval: ReturnType<typeof setInterval>;
+
+	// Fullscreen state
+	let isFullscreen = $state(false);
 
 	const rad2deg = 180.0 / Math.PI;
 	const RZEME = 6378.137;
@@ -39,6 +43,22 @@
 		return { x: pctX, y: pctY };
 	});
 
+	// Svelte Action for hooking up the panzoom library
+	function pinchZoom(node: HTMLElement) {
+		const instance = panzoom(node, {
+			bounds: true, // Prevents dragging the map entirely off-screen
+			boundsPadding: 1,
+			minZoom: 1, // Prevents zooming out smaller than the container
+			maxZoom: 10,
+			zoomDoubleClickSpeed: 1
+		});
+		return {
+			destroy() {
+				instance.dispose();
+			}
+		};
+	}
+
 	onMount(async () => {
 		try {
 			frames = await invoke<[string, string][]>('fetch_radar_sequence');
@@ -69,44 +89,48 @@
 	</p>
 
 	<div
-		class="relative aspect-680/460 w-full overflow-hidden rounded-sm border border-neutral-800 bg-neutral-900"
+		class="relative aspect-680/460 w-full overflow-hidden bg-neutral-900 {isFullscreen
+			? ''
+			: 'rounded-sm border border-neutral-800'}"
 	>
-		<img
-			src="https://intranet.chmi.cz/files/portal/docs/meteo/rad/inca-cz/und/pacz2gmaps6.oro_col_40med.jpg"
-			class="absolute inset-0 z-0 h-full w-full object-cover opacity-80"
-			alt="Topography"
-		/>
-		<img
-			src="https://intranet.chmi.cz/files/portal/docs/meteo/rad/inca-cz/und/pacz2gmaps6.borders5.und.png"
-			class="absolute inset-0 z-20 h-full w-full object-cover opacity-90"
-			alt="Borders Overlay"
-		/>
-		<img
-			src="https://intranet.chmi.cz/files/portal/docs/meteo/rad/inca-cz/und/pacz2gmaps6.und2.png"
-			class="absolute inset-0 z-20 h-full w-full object-cover opacity-90"
-			alt="Town names overlay"
-		/>
-
-		{#if frames.length > 0}
+		<div use:pinchZoom class="relative h-full w-full origin-top-left touch-none">
 			<img
-				src={frames[currentIndex][0]}
-				class="absolute inset-0 z-10 h-full w-full object-cover opacity-80"
-				alt="Radar Frame"
+				src="https://intranet.chmi.cz/files/portal/docs/meteo/rad/inca-cz/und/pacz2gmaps6.oro_col_40med.jpg"
+				class="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-80"
+				alt="Topography"
 			/>
-		{/if}
+			<img
+				src="https://intranet.chmi.cz/files/portal/docs/meteo/rad/inca-cz/und/pacz2gmaps6.borders5.und.png"
+				class="pointer-events-none absolute inset-0 z-20 h-full w-full object-cover opacity-90"
+				alt="Borders Overlay"
+			/>
+			<img
+				src="https://intranet.chmi.cz/files/portal/docs/meteo/rad/inca-cz/und/pacz2gmaps6.und2.png"
+				class="pointer-events-none absolute inset-0 z-20 h-full w-full object-cover opacity-90"
+				alt="Town names overlay"
+			/>
 
-		{#if markerCoords}
-			<div class="pointer-events-none absolute inset-0 z-30">
-				<div
-					class="absolute right-4 left-4 h-px bg-red-500 shadow-md"
-					style="top: {markerCoords.y}%;"
-				></div>
-				<div
-					class="absolute top-4 bottom-4 w-px bg-red-500 shadow-md"
-					style="left: {markerCoords.x}%;"
-				></div>
-			</div>
-		{/if}
+			{#if frames.length > 0}
+				<img
+					src={frames[currentIndex][0]}
+					class="pointer-events-none absolute inset-0 z-10 h-full w-full object-cover opacity-80"
+					alt="Radar Frame"
+				/>
+			{/if}
+
+			{#if markerCoords}
+				<div class="pointer-events-none absolute inset-0 z-30">
+					<div
+						class="absolute right-4 left-4 h-px bg-red-500 shadow-md"
+						style="top: {markerCoords.y}%;"
+					></div>
+					<div
+						class="absolute top-4 bottom-4 w-px bg-red-500 shadow-md"
+						style="left: {markerCoords.x}%;"
+					></div>
+				</div>
+			{/if}
+		</div>
 	</div>
 
 	<p class="mt-1 text-xs font-medium text-gray-400">© Český hydrometeorologický ústav</p>
