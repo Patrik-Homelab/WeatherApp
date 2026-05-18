@@ -1,6 +1,13 @@
 <script lang="ts">
-	import { CloudRainWindIcon, LocateIcon } from '@lucide/svelte';
+	import {
+		CloudRainWindIcon,
+		EllipsisVerticalIcon,
+		LocateIcon,
+		RefreshCwIcon,
+		SettingsIcon
+	} from '@lucide/svelte';
 	import { appState, getCurrentLocation } from '../state.svelte';
+	import * as DropdownMenu from './ui/dropdown-menu';
 	import Skeleton from './ui/skeleton/skeleton.svelte';
 	import { Spinner } from './ui/spinner';
 
@@ -25,4 +32,17 @@
 	{:else}
 		<Spinner class="ml-auto size-7.5" />
 	{/if}
+	<DropdownMenu.Root>
+		<DropdownMenu.Trigger>
+			{#snippet child({ props })}
+				<EllipsisVerticalIcon {...props} size={30} />
+			{/snippet}
+		</DropdownMenu.Trigger>
+		<DropdownMenu.Content class="w-56" align="start">
+			<DropdownMenu.Group>
+				<DropdownMenu.Item><RefreshCwIcon /> Obnovit</DropdownMenu.Item>
+				<DropdownMenu.Item><SettingsIcon /> Nastavení</DropdownMenu.Item>
+			</DropdownMenu.Group>
+		</DropdownMenu.Content>
+	</DropdownMenu.Root>
 </div>
