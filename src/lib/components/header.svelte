@@ -12,8 +12,14 @@
 	import { Spinner } from './ui/spinner';
 
 	const getLocation = async () => {
+		const previousTown = appState.townName;
 		appState.townName = '';
-		appState.townName = await getCurrentLocation();
+		try {
+			appState.townName = await getCurrentLocation();
+		} catch (err) {
+			console.error('Failed to refresh current location:', err);
+			appState.townName = previousTown || 'Neznámé místo';
+		}
 	};
 </script>
 

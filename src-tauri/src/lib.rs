@@ -127,30 +127,41 @@ fn build_satellite_fallback_entries(product: &str, count: usize) -> Vec<chmi::Fr
 #[tauri::command]
 async fn get_town(
     app_handle: tauri::AppHandle,
+    http: tauri::State<'_, HttpClient>,
     lat: f64,
     lon: f64,
 ) -> Result<serde_json::Value, String> {
-    let version = app_handle.package_info().version.clone();
-    let url = format!("https://nominatim.openstreetmap.org/reverse?format=json&lat={lat}&lon={lon}");
+    chmi::validate_coordinates(lat, lon)?;
 
-    let client = tauri_plugin_http::reqwest::Client::new();
-    let res = client
+    let user_agent = build_user_agent(&app_handle);
+    let url = chmi::build_nominatim_url(lat, lon);
+
+    let res = http
+        .0
         .get(&url)
-        .header(
-            "User-Agent",
-            format!(
-                "WeatherApp/{} (https://github.com/Patrik-Homelab/WeatherApp)",
-                version
-            ),
-        )
+        .header("User-Agent", &user_agent)
+        .header("Accept-Language", "cs,en;q=0.8")
         .send()
         .await
-        .map_err(|e| format!("Error fetching town: {}", e))?;
+        .map_err(|e| format!("Error fetching town: {e}"))?;
+
+    let status = res.status();
+    if !status.is_success() {
+        let body = res.text().await.unwrap_or_default();
+        let snippet: String = body.chars().take(200).collect();
+        error!("Nominatim returned HTTP {status}: {snippet}");
+        return Err(format!("Nominatim returned status {status}: {snippet}"));
+    }
 
     let json: serde_json::Value = res
         .json()
         .await
-        .map_err(|e| format!("Error parsing JSON: {}", e))?;
+        .map_err(|e| format!("Error parsing JSON: {e}"))?;
+
+    if let Some(err) = json.get("error") {
+        error!("Nominatim returned error payload: {err}");
+        return Err(format!("Nominatim error: {err}"));
+    }
 
     Ok(json)
 }

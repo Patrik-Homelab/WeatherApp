@@ -5,8 +5,17 @@ export interface NominatimAddress {
 	town?: string;
 	village?: string;
 	hamlet?: string;
-	country: string;
-	country_code: string;
+	suburb?: string;
+	borough?: string;
+	city_district?: string;
+	quarter?: string;
+	neighbourhood?: string;
+	isolated_dwelling?: string;
+	locality?: string;
+	district?: string;
+	road?: string;
+	country?: string;
+	country_code?: string;
 	county?: string;
 	house_number?: string;
 	municipality?: string;
@@ -16,7 +25,7 @@ export interface NominatimAddress {
 }
 
 export interface NominatimResponse {
-	address: NominatimAddress;
+	address?: NominatimAddress;
 	addresstype: string;
 	/** Array representing [southLat, northLat, westLon, eastLon] */
 	boundingbox: [string, string, string, string];
@@ -26,10 +35,11 @@ export interface NominatimResponse {
 	lat: string;
 	licence: string;
 	lon: string;
-	name: string;
+	name?: string;
 	osm_id: number;
 	osm_type: string;
 	place_id: number;
 	place_rank: number;
 	type: string;
+	error?: string;
 }

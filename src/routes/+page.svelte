@@ -10,18 +10,22 @@
 	import { onMount } from 'svelte';
 
 	const location = async () => {
-		let prompt = await checkPermissions();
-		if (prompt.location === 'prompt') {
-			prompt = await requestPermissions(['location']);
-			if (prompt.location !== 'granted') {
+		try {
+			let perms = await checkPermissions();
+			if (perms.location === 'prompt' || perms.location === 'prompt-with-rationale') {
+				perms = await requestPermissions(['location']);
+			}
+			if (perms.location !== 'granted') {
 				appState.currentLocation = null;
 				return;
 			}
+
+			appState.townName = await getCurrentLocation();
+			appState.lastUpdate = Date.now();
+		} catch (err) {
+			console.error('Failed to acquire location:', err);
+			appState.currentLocation = null;
 		}
-
-		appState.townName = await getCurrentLocation();
-
-		appState.lastUpdate = Date.now();
 	};
 
 	onMount(() => {

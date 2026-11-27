@@ -36,22 +36,60 @@ export const appState = $state<AppState>({
 	lastUpdate: Date.now()
 });
 
+export const resolvePlaceName = (data: NominatimResponse | null | undefined): string => {
+	const addr = data?.address;
+	return (
+		addr?.town ||
+		addr?.city ||
+		addr?.village ||
+		addr?.municipality ||
+		addr?.hamlet ||
+		addr?.suburb ||
+		addr?.borough ||
+		addr?.city_district ||
+		addr?.quarter ||
+		addr?.neighbourhood ||
+		addr?.isolated_dwelling ||
+		addr?.locality ||
+		addr?.district ||
+		addr?.county ||
+		addr?.region ||
+		addr?.state ||
+		data?.name ||
+		'Neznámé místo'
+	);
+};
+
 export const getCurrentLocation = async () => {
-	const pos = await getCurrentPosition({
-		enableHighAccuracy: true,
-		maximumAge: 0,
-		timeout: 10000
-	});
+	let pos: Position;
+	try {
+		pos = await getCurrentPosition({
+			enableHighAccuracy: true,
+			maximumAge: 60000,
+			timeout: 10000
+		});
+	} catch (highAccuracyErr) {
+		console.warn(
+			'High-accuracy geolocation failed, falling back to network/cached position:',
+			highAccuracyErr
+		);
+		pos = await getCurrentPosition({
+			enableHighAccuracy: false,
+			maximumAge: 300000,
+			timeout: 10000
+		});
+	}
+
 	appState.currentLocation = pos;
 
 	try {
 		const data = await invoke<NominatimResponse>('get_town', {
-			lon: appState.currentLocation!.coords.longitude,
-			lat: appState.currentLocation!.coords.latitude
+			lon: pos.coords.longitude,
+			lat: pos.coords.latitude
 		});
-		return data.address.town || data.address.city || 'Neznámé místo';
+		return resolvePlaceName(data);
 	} catch (err) {
-		console.error(err);
+		console.error('Failed to resolve town name:', err);
 		return 'Neznámé místo';
 	}
 };
