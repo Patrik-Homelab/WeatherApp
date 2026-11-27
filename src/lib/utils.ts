@@ -26,6 +26,6 @@ export const formatDate = (date: Date | number | string, seconds?: boolean) => {
 };
 
 export const hoursToFrames = (hours: number, type: 'radar' | 'ir' | 'visIr') => {
-	const framesPerHour = type === 'radar' ? 10 : 6; // Radar má snímky každých 10 minut, IR a VisIR každých 15 minut
-	return Math.round(hours * framesPerHour);
+	const framesPerHour = type === 'radar' ? 6 : 4; // Radar má snímky každých 10 minut (6/h), IR a VisIR každých 15 minut (4/h)
+	return Math.max(1, Math.round(hours * framesPerHour));
 };

@@ -23,12 +23,13 @@
 			setSettings('ir', ir),
 			setSettings('visIr', visIr)
 		]);
+		appState.lastUpdate = Date.now();
 		appState.settingsOpened = false;
 	};
 </script>
 
 {#if radar && ir && visIr}
-	<div class="fixed top-0 left-0 flex h-full w-full items-center justify-center bg-black/50">
+	<div class="fixed inset-0 z-50 flex h-full w-full items-center justify-center bg-black/50">
 		<Card.Root class="h-auto w-[80%]">
 			<Card.Header>
 				<Card.Title>Nastavení</Card.Title>
@@ -37,24 +38,22 @@
 				<h2 class="text-lg font-bold">Délka historie</h2>
 				<div class="flex flex-col gap-4">
 					<h3 class="font-semibold">Radar</h3>
-					<Slider type="single" bind:value={radar.frames} min={1} max={48} />
-					{hoursToFrames(radar.frames, 'radar')}x 10 minutových snímků do minulosti ({radar.frames.toFixed(
+					<Slider type="single" bind:value={radar.hours} min={1} max={48} />
+					{hoursToFrames(radar.hours, 'radar')}x 10 minutových snímků do minulosti ({radar.hours.toFixed(
 						1
 					)} hodin)
 				</div>
 				<Separator class="my-4" />
 				<div class="flex flex-col gap-4">
 					<h3 class="font-semibold">Infračervené snímky</h3>
-					<Slider type="single" bind:value={ir.frames} min={1} max={48} />
-					{hoursToFrames(ir.frames, 'ir')}x 15 minutových snímků do minulosti ({ir.frames.toFixed(
-						1
-					)} hodin)
+					<Slider type="single" bind:value={ir.hours} min={1} max={48} />
+					{hoursToFrames(ir.hours, 'ir')}x 15 minutových snímků do minulosti ({ir.hours.toFixed(1)} hodin)
 				</div>
 				<Separator class="my-4" />
 				<div class="flex flex-col gap-4">
 					<h3 class="font-semibold">Viditelné snímky</h3>
-					<Slider type="single" bind:value={visIr.frames} min={1} max={48} />
-					{hoursToFrames(visIr.frames, 'visIr')}x 15 minutových snímků do minulosti ({visIr.frames.toFixed(
+					<Slider type="single" bind:value={visIr.hours} min={1} max={48} />
+					{hoursToFrames(visIr.hours, 'visIr')}x 15 minutových snímků do minulosti ({visIr.hours.toFixed(
 						1
 					)} hodin)
 				</div>

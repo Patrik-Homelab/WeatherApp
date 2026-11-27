@@ -3,7 +3,7 @@
 	import panzoom from 'panzoom';
 	import { onDestroy, onMount } from 'svelte';
 	import { appState, getSetting, type RadarSetting } from '../state.svelte';
-	import { formatDate } from '../utils';
+	import { formatDate, hoursToFrames } from '../utils';
 
 	let frames = $state<[string, string][]>([]);
 	let currentIndex = $state(0);
@@ -82,7 +82,7 @@
 		try {
 			settings = await getSetting('radar');
 			const loadedFrames = await invoke<[string, string][]>('fetch_radar_sequence', {
-				frameCount: settings.frames
+				frameCount: hoursToFrames(settings.hours, 'radar')
 			});
 			if (destroyed) return;
 

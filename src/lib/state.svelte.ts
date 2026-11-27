@@ -2,7 +2,6 @@ import type { NominatimResponse } from '$/lib/types';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentPosition, type Position } from '@tauri-apps/plugin-geolocation';
 import { load, Store } from '@tauri-apps/plugin-store';
-import { hoursToFrames } from './utils';
 
 export const dialog = $state({
 	opened: false,
@@ -97,23 +96,25 @@ export const getCurrentLocation = async () => {
 export let settingsStore: Store | null = null;
 
 export type RadarSetting = {
-	frames: number;
+	hours: number;
 	playbackSpeed: number;
 	waitAfterLastFrame: number;
 };
 
-export const getSetting = async (key: 'radar' | 'ir' | 'visIr') => {
+export const getSetting = async (key: 'radar' | 'ir' | 'visIr'): Promise<RadarSetting> => {
 	if (!settingsStore) {
 		settingsStore = await load('settings.json');
 	}
 
-	return (
-		(await settingsStore.get<RadarSetting>(key)) || {
-			frames: hoursToFrames(1, key),
-			playbackSpeed: 1000,
-			waitAfterLastFrame: 3000
-		}
-	);
+	const saved = await settingsStore.get<Partial<RadarSetting> & { frames?: number }>(key);
+	const rawHours = saved?.hours ?? saved?.frames ?? 2;
+	const hours = Math.max(1, Math.min(48, Number.isFinite(rawHours) ? rawHours : 2));
+
+	return {
+		hours,
+		playbackSpeed: saved?.playbackSpeed ?? 1000,
+		waitAfterLastFrame: saved?.waitAfterLastFrame ?? 3000
+	};
 };
 
 export const setSettings = async (key: 'radar' | 'ir' | 'visIr', value?: RadarSetting) => {

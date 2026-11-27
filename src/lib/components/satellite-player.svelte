@@ -3,7 +3,7 @@
 	import panzoom from 'panzoom';
 	import { onDestroy, onMount } from 'svelte';
 	import { appState, getSetting, type RadarSetting } from '../state.svelte';
-	import { formatDate } from '../utils';
+	import { formatDate, hoursToFrames } from '../utils';
 
 	interface Props {
 		title: string;
@@ -119,7 +119,7 @@
 			// Pass 'ir108' or 'vis-ir' to Rust
 			const loadedFrames = await invoke<[string, string][]>('fetch_satellite_sequence', {
 				product,
-				frameCount: settings.frames
+				frameCount: hoursToFrames(settings.hours, product === 'ir108' ? 'ir' : 'visIr')
 			});
 			if (destroyed) return;
 
