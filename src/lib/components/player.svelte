@@ -7,15 +7,18 @@
 
 	let frames = $state<[string, string][]>([]);
 	let currentIndex = $state(0);
-	let interval: ReturnType<typeof setTimeout>;
+	let loading = $state(true);
+	let error = $state(false);
+	let destroyed = false;
+	let interval: ReturnType<typeof setTimeout> | undefined;
 
 	// Fullscreen state
 	let isFullscreen = $state(false);
 
 	const rad2deg = 180.0 / Math.PI;
 	const RZEME = 6378.137;
-	const geogr_x0 = 1255.0;
-	const geogr_y0 = 6702.0;
+	const geogr_x0 = 1254.611075;
+	const geogr_y0 = 6702.388925;
 	const geogr_scale = 1.5557;
 
 	const img_cols = 680.0;
@@ -23,7 +26,10 @@
 	const img_sideviews_size = 82.0;
 
 	let markerCoords = $derived.by(() => {
-		if (!appState.currentLocation?.coords.longitude || !appState.currentLocation?.coords.latitude)
+		if (
+			appState.currentLocation?.coords.longitude == null ||
+			appState.currentLocation?.coords.latitude == null
+		)
 			return null;
 
 		const lat = appState.currentLocation.coords.latitude / rad2deg;
@@ -62,7 +68,7 @@
 	let settings = $state<RadarSetting>();
 
 	const forwardFrame = () => {
-		if (!settings) return;
+		if (destroyed || !settings || frames.length <= 1) return;
 		currentIndex = (currentIndex + 1) % frames.length;
 
 		//if last frame reached, wait for the specified playback speed before looping back to the start
@@ -75,19 +81,31 @@
 	onMount(async () => {
 		try {
 			settings = await getSetting('radar');
-			frames = await invoke<[string, string][]>('fetch_radar_sequence', {
+			const loadedFrames = await invoke<[string, string][]>('fetch_radar_sequence', {
 				frameCount: settings.frames
 			});
+			if (destroyed) return;
 
-			if (frames.length > 0) {
+			currentIndex = 0;
+			frames = loadedFrames;
+
+			if (frames.length > 1) {
 				interval = setTimeout(forwardFrame, settings.playbackSpeed);
 			}
-		} catch (error) {
-			console.error('Failed to load radar sequence:', error);
+		} catch (err) {
+			console.error('Failed to load radar sequence:', err);
+			if (!destroyed) {
+				error = true;
+			}
+		} finally {
+			if (!destroyed) {
+				loading = false;
+			}
 		}
 	});
 
 	onDestroy(() => {
+		destroyed = true;
 		if (interval) clearTimeout(interval);
 	});
 </script>
@@ -98,9 +116,15 @@
 		Rozložení srážkové oblačnosti změřené radary CHMÚ
 	</p>
 
-	<p class="mb-2 text-base text-sky-400">
-		{frames.length > 0 ? `${formatDate(Number(frames[currentIndex][1]))}` : 'Načítání...'}
-	</p>
+	{#if loading}
+		<p class="mb-2 text-base text-sky-400">Načítání...</p>
+	{:else if error}
+		<p class="mb-2 text-base text-red-400">Nepodařilo se načíst radarové snímky</p>
+	{:else if frames.length === 0}
+		<p class="mb-2 text-base text-muted-foreground">Žádné snímky nejsou k dispozici</p>
+	{:else}
+		<p class="mb-2 text-base text-sky-400">{formatDate(Number(frames[currentIndex][1]))}</p>
+	{/if}
 
 	<div
 		class="relative aspect-680/460 w-full overflow-hidden bg-neutral-900 {isFullscreen
@@ -109,17 +133,17 @@
 	>
 		<div use:pinchZoom class="relative h-full w-full origin-top-left touch-none">
 			<img
-				src="https://intranet.chmi.cz/files/portal/docs/meteo/rad/inca-cz/und/pacz2gmaps6.oro_col_40med.jpg"
+				src="https://produkty.chmi.cz/radar/und/pacz2gmaps6.oro_col2sharp40.jpg"
 				class="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-80"
 				alt="Topography"
 			/>
 			<img
-				src="https://intranet.chmi.cz/files/portal/docs/meteo/rad/inca-cz/und/pacz2gmaps6.borders5.und.png"
+				src="https://produkty.chmi.cz/radar/und/pacz2gmaps6.und.015.hranice2px_4b.png"
 				class="pointer-events-none absolute inset-0 z-20 h-full w-full object-cover opacity-90"
 				alt="Borders Overlay"
 			/>
 			<img
-				src="https://intranet.chmi.cz/files/portal/docs/meteo/rad/inca-cz/und/pacz2gmaps6.und2.png"
+				src="https://produkty.chmi.cz/radar/und/pacz2gmaps6.und3.png"
 				class="pointer-events-none absolute inset-0 z-20 h-full w-full object-cover opacity-90"
 				alt="Town names overlay"
 			/>

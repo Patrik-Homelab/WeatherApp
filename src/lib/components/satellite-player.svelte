@@ -15,24 +15,32 @@
 
 	let frames = $state<[string, string][]>([]);
 	let currentIndex = $state(0);
-	let interval: ReturnType<typeof setTimeout>;
+	let loading = $state(true);
+	let error = $state(false);
+	let destroyed = false;
+	let interval: ReturnType<typeof setTimeout> | undefined;
 	let isFullscreen = $state(false);
 	let settings = $state<RadarSetting>();
 
+	const clampUnit = (v: number) => Math.max(-1, Math.min(1, v));
+
 	let markerCoords = $derived.by(() => {
-		if (!appState.currentLocation?.coords.longitude || !appState.currentLocation?.coords.latitude)
+		if (
+			appState.currentLocation?.coords.longitude == null ||
+			appState.currentLocation?.coords.latitude == null
+		)
 			return null;
 
 		const lat = appState.currentLocation.coords.latitude;
 		const lon = appState.currentLocation.coords.longitude;
 
-		// EXACT 1:1 Translation of JSMSGView Gnomonic Math
+		// EXACT 1:1 Translation of JSMSGView Gnomonic Math (produkty.chmi.cz/druzice)
 		const rad2deg = 180.0 / Math.PI;
 		const RZEME = 6378.144;
 		const geogr_lat0 = 50.008 / rad2deg;
 		const geogr_lon0 = 14.447 / rad2deg;
-		const geogr_x0 = 301.5;
-		const geogr_y0 = 217.5;
+		const geogr_x0 = 531.0;
+		const geogr_y0 = 404.0;
 		const img_cols = 1160.0;
 		const img_rows = 800.0;
 
@@ -42,7 +50,7 @@
 		let fi1 = geogr_lat0;
 
 		let s = Math.sin(fi2) * Math.sin(fi1) + Math.cos(fi2) * Math.cos(fi1) * Math.cos(lam2 - lam1);
-		let del = Math.acos(s);
+		let del = Math.acos(clampUnit(s));
 		let s_next = Math.sin(fi2) - Math.sin(fi1) * s;
 		let r = Math.cos(fi1) * Math.sin(del);
 
@@ -52,7 +60,7 @@
 			s_next = 0;
 		}
 
-		let az = Math.acos(s_next);
+		let az = Math.acos(clampUnit(s_next));
 		let dlam = lam2 - lam1;
 
 		// Fixes the East/West Azimuth flip
@@ -73,9 +81,6 @@
 
 		x = geogr_x0 + x * RZEME;
 		y = geogr_y0 - y * RZEME;
-
-		x = x + 228.0;
-		y = y + 190.0;
 
 		return {
 			pctX: (x / img_cols) * 100,
@@ -99,7 +104,7 @@
 	}
 
 	const forwardFrame = () => {
-		if (!settings) return;
+		if (destroyed || !settings || frames.length <= 1) return;
 		currentIndex = (currentIndex + 1) % frames.length;
 
 		interval = setTimeout(
@@ -112,19 +117,32 @@
 		try {
 			settings = await getSetting(product === 'ir108' ? 'ir' : 'visIr');
 			// Pass 'ir108' or 'vis-ir' to Rust
-			frames = await invoke<[string, string][]>('fetch_satellite_sequence', {
+			const loadedFrames = await invoke<[string, string][]>('fetch_satellite_sequence', {
 				product,
 				frameCount: settings.frames
 			});
-			if (frames.length > 0) {
+			if (destroyed) return;
+
+			currentIndex = 0;
+			frames = loadedFrames;
+
+			if (frames.length > 1) {
 				interval = setTimeout(forwardFrame, settings.playbackSpeed);
 			}
-		} catch (error) {
-			console.error('Failed to load sat sequence:', error);
+		} catch (err) {
+			console.error('Failed to load sat sequence:', err);
+			if (!destroyed) {
+				error = true;
+			}
+		} finally {
+			if (!destroyed) {
+				loading = false;
+			}
 		}
 	});
 
 	onDestroy(() => {
+		destroyed = true;
 		if (interval) clearTimeout(interval);
 	});
 </script>
@@ -133,9 +151,15 @@
 	<h2 class="mb-1 text-xl font-semibold text-white">{title}</h2>
 	<p class="mb-2 text-sm leading-tight text-gray-300">{description}</p>
 
-	<p class="mb-2 text-base text-sky-400">
-		{frames.length > 0 ? `${formatDate(Number(frames[currentIndex][1]))}` : 'Načítání...'}
-	</p>
+	{#if loading}
+		<p class="mb-2 text-base text-sky-400">Načítání...</p>
+	{:else if error}
+		<p class="mb-2 text-base text-red-400">Nepodařilo se načíst satelitní snímky</p>
+	{:else if frames.length === 0}
+		<p class="mb-2 text-base text-muted-foreground">Žádné snímky nejsou k dispozici</p>
+	{:else}
+		<p class="mb-2 text-base text-sky-400">{formatDate(Number(frames[currentIndex][1]))}</p>
+	{/if}
 
 	<div
 		class="relative aspect-1160/800 w-full overflow-hidden bg-neutral-900 {isFullscreen
@@ -144,7 +168,7 @@
 	>
 		<div use:pinchZoom class="relative h-full w-full origin-top-left touch-none">
 			<img
-				src="https://intranet.chmi.cz/files/portal/docs/meteo/sat/und/msgcz-1160x800.und.010.hranice.png"
+				src="https://produkty.chmi.cz/druzice/und/msgcz-1160x800.und.010.hranice.png"
 				class="pointer-events-none absolute inset-0 z-20 h-full w-full object-cover opacity-90"
 				alt=""
 			/>
